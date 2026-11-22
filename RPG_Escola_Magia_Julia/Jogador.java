@@ -6,7 +6,13 @@ public class Jogador extends Criatura {
     private int poderFogo = 0;
     private int poderTerra = 0;
     private int poderVento = 0;
+    private int poderGelo = 0;
+    private int poderRaio = 0;
     private int moradoresAjudados = 0;
+    private int moedas = 60;
+    private int pocoes = 1;
+    private int escudo = 0;
+    private boolean amuleto = false;
 
     public Jogador(String nome) {
         super(nome, 120);
@@ -18,6 +24,57 @@ public class Jogador extends Criatura {
 
     public int getMoradoresAjudados() {
         return moradoresAjudados;
+    }
+
+    public int getMoedas() { return moedas; }
+    public int getPocoes() { return pocoes; }
+    public int getEscudo() { return escudo; }
+    public boolean temAmuleto() { return amuleto; }
+
+    public boolean gastarMoedas(int valor) {
+        if (valor < 0 || moedas < valor) return false;
+        moedas -= valor;
+        return true;
+    }
+
+    public void ganharMoedas(int valor) {
+        moedas += Math.max(0, valor);
+        System.out.println("Você recebeu " + valor + " moedas. Saldo: " + moedas + ".");
+    }
+
+    public void adicionarPocao() { pocoes++; }
+    public void adicionarEscudo() { escudo++; }
+    public void adicionarAmuleto() { amuleto = true; }
+    public boolean consumirPocao() {
+        if (pocoes <= 0) return false;
+        pocoes--;
+        return true;
+    }
+    public void removerEscudo() { if (escudo > 0) escudo--; }
+
+    public void usarPocao() {
+        if (!consumirPocao()) {
+            System.out.println("Você não tem poções.");
+            return;
+        }
+        cura(45);
+        System.out.println("A Poção de Cura restaurou até 45 pontos de vida.");
+        mostraVida();
+    }
+
+    @Override
+    public void tomaDano(int dano) {
+        if (amuleto) {
+            dano = Math.max(0, dano - 30);
+            amuleto = false;
+            System.out.println("O Amuleto do Jardim brilhou e reduziu o dano!");
+        }
+        if (escudo > 0) {
+            dano = Math.max(0, dano - 20);
+            escudo--;
+            System.out.println("Seu escudo absorveu parte do ataque!");
+        }
+        super.tomaDano(dano);
     }
 
     public void ajudouMorador() {
@@ -37,6 +94,10 @@ public class Jogador extends Criatura {
             poderTerra = 24;
         } else if (elemento.equals("vento")) {
             poderVento = 30;
+        } else if (elemento.equals("gelo")) {
+            poderGelo = 27;
+        } else if (elemento.equals("raio")) {
+            poderRaio = 34;
         }
     }
 
@@ -57,6 +118,12 @@ public class Jogador extends Criatura {
             poderVento += 4;
             System.out.println("O vento gira em volta do cajado!");
             System.out.println("Poder do Vento: " + poderVento);
+        } else if (elemento.equals("gelo") && poderGelo > 0) {
+            poderGelo += 4;
+            System.out.println("Cristais de gelo brilham no ar! Poder do Gelo: " + poderGelo);
+        } else if (elemento.equals("raio") && poderRaio > 0) {
+            poderRaio += 4;
+            System.out.println("Faíscas dançam no cajado! Poder do Raio: " + poderRaio);
         }
     }
 
@@ -69,7 +136,11 @@ public class Jogador extends Criatura {
         System.out.println("Fogo: " + (poderFogo == 0 ? "bloqueado" : poderFogo));
         System.out.println("Terra: " + (poderTerra == 0 ? "bloqueado" : poderTerra));
         System.out.println("Vento: " + (poderVento == 0 ? "bloqueado" : poderVento));
+        System.out.println("Gelo: " + (poderGelo == 0 ? "bloqueado" : poderGelo));
+        System.out.println("Raio: " + (poderRaio == 0 ? "bloqueado" : poderRaio));
         System.out.println("Moradores ajudados: " + moradoresAjudados + "/5");
+        System.out.println("Moedas: " + moedas + " | Poções: " + pocoes + " | Escudos: " + escudo);
+        System.out.println("Amuleto do Jardim: " + (amuleto ? "sim" : "não"));
         System.out.println("========================================");
     }
 
@@ -77,7 +148,10 @@ public class Jogador extends Criatura {
         if (elemento.equals("agua")) return poderAgua;
         if (elemento.equals("fogo")) return poderFogo;
         if (elemento.equals("terra")) return poderTerra;
-        return poderVento;
+        if (elemento.equals("vento")) return poderVento;
+        if (elemento.equals("gelo")) return poderGelo;
+        if (elemento.equals("raio")) return poderRaio;
+        return 0;
     }
 
     public void lancarMagia(String elemento, Inimigo inimigo, Scanner sc) {
@@ -100,6 +174,8 @@ public class Jogador extends Criatura {
         if (elemento.equals("fogo") && comando.equals("^^")) acertou = true;
         if (elemento.equals("terra") && comando.equals("<<")) acertou = true;
         if (elemento.equals("vento") && comando.equals(">>")) acertou = true;
+        if (elemento.equals("gelo") && comando.equals("vv")) acertou = true;
+        if (elemento.equals("raio") && comando.equals("**")) acertou = true;
 
         if (acertou) {
             System.out.println("✨ FEITIÇO CONJURADO! ✨");

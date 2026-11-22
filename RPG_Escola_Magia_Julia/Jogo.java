@@ -14,6 +14,7 @@ public class Jogo {
 
         praticaLivre();
 
+        encontroNPCs();
         servicoMoradores();
         encontroBoots();
 
@@ -203,10 +204,12 @@ public class Jogo {
             System.out.println("2) Fogo");
             System.out.println("3) Terra");
             System.out.println("4) Vento");
-            System.out.println("5) Não treinar");
-            int escolha = lerOpcao(1, 5);
+            System.out.println("5) Gelo (se desbloqueado)");
+            System.out.println("6) Raio (se desbloqueado)");
+            System.out.println("7) Não treinar");
+            int escolha = lerOpcao(1, 7);
 
-            if (escolha == 5) {
+            if (escolha == 7) {
                 System.out.println("Você guarda energia para a missão.");
                 break;
             }
@@ -215,6 +218,8 @@ public class Jogo {
             if (escolha == 2) jogador.praticar("fogo");
             if (escolha == 3) jogador.praticar("terra");
             if (escolha == 4) jogador.praticar("vento");
+            if (escolha == 5) jogador.praticar("gelo");
+            if (escolha == 6) jogador.praticar("raio");
 
             jogador.aumentarConhecimento(1);
         }
@@ -242,16 +247,22 @@ public class Jogo {
             int fala = lerOpcao(1, 3);
 
             if (fala == 2) {
-                System.out.println("Morador: As pragas tomaram conta das flores!");
+                System.out.println("Morador: As pragas tomaram conta das flores! Você pode usar magia para afastá-las.");
             } else if (fala == 3) {
                 System.out.println("Você consulta o livro e identifica a praga.");
                 System.out.println("A melhor escolha é usar uma magia com cuidado.");
+                System.out.println("Morador: Boa ideia. Conhecer o problema ajuda a escolher a magia certa.");
             } else {
-                System.out.println("Morador: Muito obrigado, jovem feiticeiro!");
+                System.out.println("Morador: Obrigado por aceitar! O que você gostaria de saber?");
+                System.out.println("1) Como cuidar do jardim?  2) Há perigo por aqui?");
+                int pergunta = lerOpcao(1, 2);
+                if (pergunta == 1) System.out.println("Morador: Use só a força necessária e preserve as flores.");
+                else System.out.println("Morador: As pragas parecem assustadoras, mas não querem machucar ninguém.");
             }
 
             resolverJardim(i);
             jogador.ajudouMorador();
+            jogador.ganharMoedas(10);
             System.out.println(" Jardim limpo! Morador agradece.");
         }
 
@@ -259,6 +270,35 @@ public class Jogo {
         conquista("GUARDIÃO DOS CINCO JARDINS");
         jogador.mostraStatus();
         pausa();
+    }
+
+    private static void encontroNPCs() {
+        cabecalho("FEIRA E MISSÃO EXTRA — PÁTIO DA ESCOLA");
+        System.out.println("Lia, Bento e Mira montaram suas bancas perto da fonte.");
+        System.out.println("Téo, o jardineiro, procura ajuda com suas sementes mágicas.");
+        Comerciante comerciante = new Comerciante();
+        Ferreiro ferreiro = new Ferreiro();
+        Alquimista alquimista = new Alquimista();
+        MissaoSecundaria missao = new MissaoSecundaria();
+
+        boolean continuar = true;
+        while (continuar) {
+            System.out.println("\nMoedas: " + jogador.getMoedas() + " | Poções: " + jogador.getPocoes()
+                    + " | Escudos: " + jogador.getEscudo());
+            System.out.println("1) Conversar com Lia, comerciante");
+            System.out.println("2) Conversar com Bento, ferreiro");
+            System.out.println("3) Conversar com Mira, alquimista");
+            System.out.println("4) Ajudar Téo (missão secundária)");
+            System.out.println("5) Ver status e inventário");
+            System.out.println("6) Sair para os jardins");
+            int escolha = lerOpcao(1, 6);
+            if (escolha == 1) comerciante.conversar(sc, jogador);
+            else if (escolha == 2) ferreiro.conversar(sc, jogador);
+            else if (escolha == 3) alquimista.conversar(sc, jogador);
+            else if (escolha == 4) missao.iniciar(sc, jogador);
+            else if (escolha == 5) jogador.mostraStatus();
+            else continuar = false;
+        }
     }
 
     private static void resolverJardim(int numero) {
@@ -338,11 +378,19 @@ public class Jogo {
                 System.out.println("2) Lança de Fogo — ataque forte");
                 System.out.println("3) Lança de Terra — ataque equilibrado");
                 System.out.println("4) Lança de Vento — ataque mais poderoso");
-                System.out.println("5) Ver status");
-                int escolha = lerOpcao(1, 5);
+                System.out.println("5) Lança de Gelo (se desbloqueada)");
+                System.out.println("6) Lança de Raio (se desbloqueada)");
+                System.out.println("7) Ver status");
+                System.out.println("8) Usar poção de cura (+45 vida) — " + jogador.getPocoes() + " disponível(is)");
+                int escolha = lerOpcao(1, 8);
 
-                if (escolha == 5) {
+                if (escolha == 7) {
                     jogador.mostraStatus();
+                    continue;
+                }
+                if (escolha == 8) {
+                    jogador.usarPocao();
+                    if (boots.estaVivo()) boots.fazAtaque(jogador);
                     continue;
                 }
 
@@ -350,6 +398,8 @@ public class Jogo {
                 if (escolha == 2) elemento = "fogo";
                 if (escolha == 3) elemento = "terra";
                 if (escolha == 4) elemento = "vento";
+                if (escolha == 5) elemento = "gelo";
+                if (escolha == 6) elemento = "raio";
 
                 jogador.lancarMagia(elemento, boots, sc);
 
