@@ -1,12 +1,41 @@
+import java.util.Arrays;
+import java.util.List;
 import java.util.Scanner;
 
 public class Jogo {
     private static Scanner sc = new Scanner(System.in);
     private static Jogador jogador;
+    private static ProgressoCampanha progresso = new ProgressoCampanha();
+    private static Comerciante comerciante = new Comerciante();
+    private static Ferreiro ferreiro = new Ferreiro();
+    private static MissaoSecundaria missaoFloresta;
+    private static MissaoSecundaria missaoRuinas;
 
     public static void main(String[] args) {
         inicio();
 
+        faseEscola();
+        faseFloresta();
+        faseRuinas();
+
+        if (progresso.campanhaConcluida()) {
+            finalDoJogo();
+        }
+    }
+
+    static void prepararSessao(Jogador novoJogador, Scanner entrada) {
+        jogador = novoJogador;
+        sc = entrada;
+        progresso = new ProgressoCampanha();
+        missaoFloresta = null;
+        missaoRuinas = null;
+    }
+
+    static ProgressoCampanha getProgresso() {
+        return progresso;
+    }
+
+    static boolean faseEscola() {
         aulaAgua();
         aulaFogo();
         aulaTerra();
@@ -16,9 +45,55 @@ public class Jogo {
 
         encontroNPCs();
         servicoMoradores();
+        testeDosElementos();
         encontroBoots();
+        return progresso.isBootsDerrotado();
+    }
 
-        finalDoJogo();
+    static boolean faseFloresta() {
+        if (!progresso.podeEntrarNaFloresta()) {
+            System.out.println("\nA trilha para a Floresta Corrompida está bloqueada. Derrote Boots primeiro.");
+            return false;
+        }
+        introducaoFloresta();
+        feiraDeViagem("na entrada da floresta");
+        entradaNaFloresta();
+        missaoFloresta = novaMissaoFloresta();
+
+        hubDeRegiao(
+                Arrays.asList(
+                        new EtapaCampanha("Plantas Corrompidas", Jogo::desafioPlantasCorrompidas,
+                                progresso::isPlantasPurificadas, false),
+                        new EtapaCampanha("Guardiões da Floresta", Jogo::desafioGuardioesDaFloresta,
+                                progresso::isLobosDerrotados, false),
+                        new EtapaCampanha("Ajudar a curandeira Alba", () -> missaoFloresta.iniciar(sc, jogador),
+                                missaoFloresta::isConcluida, true)),
+                new EtapaCampanha("Enfrentar Demonion no centro da floresta", Jogo::confrontoDemonion,
+                        progresso::isDemonionDerrotado, false));
+        return progresso.isDemonionDerrotado();
+    }
+
+    static boolean faseRuinas() {
+        if (!progresso.podeEntrarNasRuinas()) {
+            System.out.println("\nO caminho para as Ruínas Sombrias está bloqueado. Derrote Demonion primeiro.");
+            return false;
+        }
+        introducaoRuinas();
+        feiraDeViagem("no caminho das ruínas");
+        entradaNasRuinas();
+        missaoRuinas = novaMissaoRuinas();
+
+        hubDeRegiao(
+                Arrays.asList(
+                        new EtapaCampanha("Corredor Elemental", Jogo::desafioCorredorElemental,
+                                progresso::isCorredorConcluido, false),
+                        new EtapaCampanha("Guardião das Ruínas", Jogo::desafioGuardiaoDasRuinas,
+                                progresso::isSentinelaDerrotada, false),
+                        new EtapaCampanha("Ajudar o arquivista Orin", () -> missaoRuinas.iniciar(sc, jogador),
+                                missaoRuinas::isConcluida, true)),
+                new EtapaCampanha("Enfrentar Malignus", Jogo::confrontoFinal,
+                        progresso::isMalignusDerrotado, false));
+        return progresso.isMalignusDerrotado();
     }
 
     private static void inicio() {
@@ -48,7 +123,7 @@ public class Jogo {
         System.out.println("\n");
         System.out.println("╔══════════════════════════════════════════════════╗");
         System.out.println("║          ESCOLA ARCANA DE VALE LUME              ║");
-        System.out.println("║       O APRENDIZ E O MONSTRO BOOTS               ║");
+        System.out.println("║       O APRENDIZ E A SOMBRA DE MALIGNUS          ║");
         System.out.println("║             RPG criado por Julia                 ║");
         System.out.println("╚══════════════════════════════════════════════════╝");
     }
@@ -276,8 +351,6 @@ public class Jogo {
         cabecalho("FEIRA E MISSÃO EXTRA — PÁTIO DA ESCOLA");
         System.out.println("Lia, Bento e Mira montaram suas bancas perto da fonte.");
         System.out.println("Téo, o jardineiro, procura ajuda com suas sementes mágicas.");
-        Comerciante comerciante = new Comerciante();
-        Ferreiro ferreiro = new Ferreiro();
         Alquimista alquimista = new Alquimista();
         MissaoSecundaria missao = new MissaoSecundaria();
 
@@ -354,77 +427,327 @@ public class Jogo {
         System.out.println("Um monstro feito de ferramentas, engrenagens e peças de jardim aparece.");
         System.out.println("Seu nome é BOOTS.");
 
-        Boots boots = new Boots();
-        boots.fraseApresentacao();
-
         System.out.println("\nWalter: A batalha é simples.");
+        System.out.println("Walter: Cada elemento tem vantagem sobre outro. Observe a afinidade do inimigo!");
         System.out.println("Walter: Você pode tentar quantas vezes precisar.");
-        System.out.println("Walter: Se perder, retorna para o início da batalha com suas magias.");
+        System.out.println("Walter: Se perder, retorna para o início da batalha com suas magias e seus itens.");
+        System.out.println("Walter: Leve também este Cristal de Vitalidade e estas poções. Use as poções no seu turno, quando a vida estiver baixa.");
+        jogador.ganharVidaMaxima(60);
+        jogador.garantirPocoes(2);
         pausa();
 
-        int tentativa = 1;
+        new Batalha(jogador, Boots::new, sc).executar();
+        progresso.registrarBootsDerrotado();
+        conquista("MESTRE DAS QUATRO LANÇAS");
+    }
 
-        while (boots.estaVivo()) {
-            System.out.println("\n========== BATALHA — TENTATIVA " + tentativa + " ==========");
-            jogador.restauraVida();
-            boots = new Boots();
+    private static void testeDosElementos() {
+        cabecalho("TESTE DOS ELEMENTOS");
+        System.out.println("Professor Walter: Antes de enfrentar qualquer criatura, você precisa dominar a teoria.");
+        System.out.println("Walter: Cada elemento tem vantagem sobre outro. Escolha a magia mais adequada para cada situação.");
+        System.out.println("Walter: Se errar, eu explico e você tenta de novo.");
+        DesafioElemental.mostrarCiclo();
 
-            while (jogador.estaVivo() && boots.estaVivo()) {
-                jogador.mostraVida();
-                boots.mostraVida();
+        new DesafioElemental(sc, jogador, 0).executar(DesafiosElementais.testeDosElementos());
 
-                System.out.println("\nEscolha sua estratégia:");
-                System.out.println("1) Lança de Água — ataque seguro");
-                System.out.println("2) Lança de Fogo — ataque forte");
-                System.out.println("3) Lança de Terra — ataque equilibrado");
-                System.out.println("4) Lança de Vento — ataque mais poderoso");
-                System.out.println("5) Lança de Gelo (se desbloqueada)");
-                System.out.println("6) Lança de Raio (se desbloqueada)");
-                System.out.println("7) Ver status");
-                System.out.println("8) Usar poção de cura (+45 vida) — " + jogador.getPocoes() + " disponível(is)");
-                int escolha = lerOpcao(1, 8);
+        System.out.println("\nWalter: Excelente! Agora você sabe escolher a magia certa.");
+        jogador.aumentarConhecimento(1);
+        conquista("TESTE DOS ELEMENTOS CONCLUÍDO");
+        pausa();
+    }
 
-                if (escolha == 7) {
-                    jogador.mostraStatus();
-                    continue;
-                }
-                if (escolha == 8) {
-                    jogador.usarPocao();
-                    if (boots.estaVivo()) boots.fazAtaque(jogador);
-                    continue;
-                }
+    private static void descansar(String local) {
+        jogador.restauraVida();
+        System.out.println("Você descansa um instante " + local + " e recupera toda a sua vida.");
+        jogador.mostraVida();
+    }
 
-                String elemento = "agua";
-                if (escolha == 2) elemento = "fogo";
-                if (escolha == 3) elemento = "terra";
-                if (escolha == 4) elemento = "vento";
-                if (escolha == 5) elemento = "gelo";
-                if (escolha == 6) elemento = "raio";
+    private static void introducaoFloresta() {
+        cabecalho("CAPÍTULO 2 — FLORESTA CORROMPIDA");
+        System.out.println("Professor Walter recolhe uma engrenagem que ainda brilha entre os restos de Boots.");
+        System.out.println("Walter: Esta energia não pertence a ele. Alguma coisa o corrompeu.");
+        System.out.println("\nNa manhã seguinte, um guarda florestal chega correndo ao pátio da escola.");
+        System.out.println("Guarda: Professor! As árvores perto da escola estão secando, as plantas morrem e os animais sumiram!");
+        System.out.println("Walter abre um mapa antigo, e uma marca vermelha pulsa sobre a floresta.");
+        System.out.println("Walter: Conheço essa assinatura. É DEMONION, um demônio de fogo que se alimenta de vida.");
+        System.out.println("Walter: Preciso que você investigue a corrupção que afeta a floresta e descubra a origem dela.");
+        System.out.println("\n1) 'Estou pronto, professor!'");
+        System.out.println("2) 'Ele é muito perigoso?'");
+        System.out.println("3) 'O que eu preciso saber antes de ir?'");
+        int escolha = lerOpcao(1, 3);
+        if (escolha == 1) {
+            System.out.println("Walter: Coragem é bom, mas prepare-se antes de partir.");
+        } else if (escolha == 2) {
+            System.out.println("Walter: Muito. Criaturas de fogo ficam ainda mais violentas quando feridas.");
+        } else {
+            System.out.println("Walter: Fogo teme água. Observe o inimigo e escolha cada magia com estratégia.");
+        }
 
-                jogador.lancarMagia(elemento, boots, sc);
+        System.out.println("\nWalter leva você ao pátio e conduz um treino rápido: a Maré Purificadora.");
+        jogador.aumentarConhecimento(3);
+        jogador.ganharVidaMaxima(30);
+        jogador.evoluir("agua", 30, 10);
+        jogador.ganharMoedas(40);
+        jogador.garantirPocoes(5);
+        conquista("MARÉ PURIFICADORA");
+        descansar("antes de partir");
+        pausa();
+    }
 
-                if (boots.estaVivo()) {
-                    System.out.println("\nBoots prepara seu ataque...");
-                    boots.fazAtaque(jogador);
-                }
+    private static void entradaNaFloresta() {
+        System.out.println("\nVocê atravessa o portão da escola e entra na floresta.");
+        System.out.println("As folhas estão cinzentas e o ar cheira a cinza. Não há um único pássaro cantando.");
+        System.out.println("Há sinais de corrupção por toda parte. Investigue antes de chegar ao centro da floresta.");
+        pausa();
+    }
+
+    private static MissaoSecundaria novaMissaoFloresta() {
+        return new MissaoSecundaria("Alba, curandeira da floresta", "Alba",
+                "As raízes das árvores antigas secaram e precisam de ajuda para se recuperar.",
+                "Água devolve a umidade às raízes, e Terra firma o solo ao redor delas.",
+                "Usar Água para umedecer as raízes", "A água desce pelo solo e as raízes voltam a ficar úmidas.",
+                "Usar Terra para firmar o solo", "A terra se acomoda em volta das raízes e as sustenta.",
+                "As árvores respiram aliviadas. Leve isto como agradecimento.",
+                jogador -> {
+                    jogador.ganharMoedas(25);
+                    jogador.adicionarPocao();
+                    System.out.println("Você recebeu 1 Poção de Cura.");
+                });
+    }
+
+    private static void hubDeRegiao(List<EtapaCampanha> etapas, EtapaCampanha chefe) {
+        int opcaoStatus = etapas.size() + 1;
+        int opcaoChefe = etapas.size() + 2;
+        while (!chefe.isConcluida()) {
+            System.out.println("\nO que você deseja fazer?");
+            for (int i = 0; i < etapas.size(); i++) {
+                System.out.println((i + 1) + ") " + etapas.get(i).rotulo());
             }
-
-            if (!jogador.estaVivo()) {
-                System.out.println("\n Você foi derrotado, mas isso não é o fim!");
-                System.out.println("Walter: Um aprendiz pode tentar novamente.");
-                System.out.println("Você retorna ao início da batalha.");
-                jogador.restauraVida();
-                tentativa++;
+            System.out.println(opcaoStatus + ") Ver status e inventário");
+            System.out.println(opcaoChefe + ") " + chefe.getTitulo());
+            int escolha = lerOpcao(1, opcaoChefe);
+            if (escolha == opcaoStatus) {
+                jogador.mostraStatus();
+            } else if (escolha == opcaoChefe) {
+                chefe.executar();
             } else {
-                boots.fraseMorte();
-                conquista("MESTRE DAS QUATRO LANÇAS");
-                break;
+                etapas.get(escolha - 1).executar();
             }
+        }
+    }
+
+    private static void desafioPlantasCorrompidas() {
+        if (progresso.isPlantasPurificadas()) {
+            System.out.println("As plantas desta área já foram purificadas.");
+            return;
+        }
+        cabecalho("DESAFIO 1 — PLANTAS CORROMPIDAS");
+        System.out.println("Você encontra plantas mágicas tomadas por uma energia desconhecida.");
+        System.out.println("Escolher o elemento errado fortalece a corrupção e machuca você.");
+
+        int erros = new DesafioElemental(sc, jogador, 12).executar(DesafiosElementais.plantasCorrompidas());
+
+        progresso.registrarPlantasPurificadas();
+        if (erros == 0) {
+            System.out.println("\nA floresta inteira brilha. Você purificou tudo sem nenhum erro!");
+            jogador.adicionarPocao();
+            System.out.println("Um espírito da mata deixa uma Poção de Cura para você.");
+        } else {
+            System.out.println("\nA floresta respira outra vez, apesar dos " + erros + " erro(s) pelo caminho.");
+        }
+        jogador.ganharMoedas(20);
+        jogador.aumentarConhecimento(1);
+        descansar("à sombra de uma árvore purificada");
+        conquista("PLANTAS PURIFICADAS");
+        pausa();
+    }
+
+    private static void desafioGuardioesDaFloresta() {
+        if (progresso.isLobosDerrotados()) {
+            System.out.println("Os guardiões da floresta já foram libertados da corrupção.");
+            return;
+        }
+        cabecalho("DESAFIO 2 — GUARDIÕES DA FLORESTA");
+        System.out.println("Pegadas negras cruzam a trilha. Sombras se movem entre as árvores.");
+        System.out.println("Os lobos guardiões da floresta estão corrompidos pela presença de Demonion!");
+        pausa();
+
+        System.out.println("Primeiro Lobo Corrompido:");
+        new Batalha(jogador, LoboCorrompido::new, sc).executar();
+        System.out.println("\nO lobo se dissolve, mas outro uivo responde ao longe...");
+        pausa();
+
+        System.out.println("Segundo Lobo Corrompido:");
+        new Batalha(jogador, LoboCorrompido::new, sc).executar();
+
+        progresso.registrarLobosDerrotados();
+        System.out.println("\nO silêncio volta à trilha. Os guardiões estão livres.");
+        jogador.ganharMoedas(25);
+        jogador.aumentarConhecimento(1);
+        descansar("na trilha");
+        conquista("GUARDIÕES LIBERTADOS");
+        pausa();
+    }
+
+    private static void confrontoDemonion() {
+        if (!progresso.podeEnfrentarDemonion()) {
+            System.out.println("\nUma barreira de chamas negras bloqueia o centro da floresta.");
+            System.out.println("Walter: Você precisa purificar as plantas e libertar os guardiões antes de enfrentar Demonion.");
+            return;
+        }
+        cabecalho("DESAFIO 3 — CONFRONTO COM DEMONION");
+        System.out.println("No centro de uma clareira queimada, algo enorme se ergue em meio às chamas negras...");
+        pausa();
+
+        new Batalha(jogador, Demonion::new, sc).executar();
+        progresso.registrarDemonionDerrotado();
+        conquista("PURIFICADOR DA FLORESTA");
+        System.out.println("Com Demonion derrotado, as chamas negras se apagam e uma brisa fresca percorre as árvores.");
+        System.out.println("Um broto verde nasce das cinzas, e dele brota um frasco brilhante.");
+        jogador.adicionarPocaoEspecial();
+        System.out.println("RECOMPENSA: Poção da Floresta Renascida (+" + jogador.getCuraPocaoEspecial()
+                + " de vida, durante batalhas).");
+        pausa();
+    }
+
+    private static void introducaoRuinas() {
+        cabecalho("CAPÍTULO 3 — RUÍNAS SOMBRIAS");
+        System.out.println("Entre as cinzas, você encontra um fragmento de cristal que vibra com energia escura.");
+        System.out.println("Professor Walter chega à clareira e examina o fragmento em silêncio.");
+        System.out.println("Walter: Demonion não agia sozinho. Ele estava sendo controlado.");
+        System.out.println("Walter: Existe uma criatura chamada MALIGNUS, que deseja absorver toda a energia mágica da Escola Arcana.");
+        System.out.println("Walter: Ele estava aprisionado nas antigas ruínas, ao fim desta floresta. Alguém rompeu o selo que o mantinha preso.");
+        System.out.println("Walter: Malignus é a origem de toda a corrupção.");
+        System.out.println("\n1) 'Quem seria capaz de quebrar o selo?'");
+        System.out.println("2) 'Eu vou até as ruínas.'");
+        System.out.println("3) 'Podemos pedir ajuda aos outros professores?'");
+        int escolha = lerOpcao(1, 3);
+        if (escolha == 1) {
+            System.out.println("Walter: Não sei. Mas quem fez isso queria que a escola caísse.");
+        } else if (escolha == 2) {
+            System.out.println("Walter: Eu sabia que você diria isso. Só você consegue enfrentá-lo agora.");
+        } else {
+            System.out.println("Walter: Não há tempo. O selo enfraquece a cada hora, e a energia da escola está em risco.");
+        }
+        System.out.println("Walter: Malignus domina o Raio. A Terra é o que o aterra. Leve tudo o que aprendeu.");
+
+        System.out.println("\nWalter bate o cajado no chão e a terra responde: a Muralha de Pedra.");
+        jogador.aumentarConhecimento(3);
+        jogador.ganharVidaMaxima(30);
+        jogador.evoluir("terra", 46, 14);
+        jogador.ganharMoedas(60);
+        jogador.garantirPocoes(6);
+        conquista("MURALHA DE PEDRA");
+        descansar("antes de partir");
+        pausa();
+    }
+
+    private static void entradaNasRuinas() {
+        System.out.println("\nVocê segue a trilha até as antigas ruínas.");
+        System.out.println("Colunas rachadas cercam um círculo de pedra, e o selo quebrado ainda solta faíscas.");
+        System.out.println("Um corredor de portas mágicas leva ao coração das ruínas.");
+        pausa();
+    }
+
+    private static MissaoSecundaria novaMissaoRuinas() {
+        return new MissaoSecundaria("Orin, o arquivista fantasma", "Orin",
+                "As runas do selo estão apagadas. Preciso de ajuda para ler o que restou delas.",
+                "Vento sopra a poeira das runas, e Água revela o que ficou escrito.",
+                "Usar Vento para soprar a poeira", "A poeira se dissipa e as runas voltam a aparecer.",
+                "Usar Água para revelar as inscrições", "A água escorre pelas pedras e destaca cada inscrição.",
+                "Agora sei como o selo foi rompido por dentro. Leve este escudo.",
+                jogador -> {
+                    jogador.ganharMoedas(30);
+                    jogador.adicionarEscudo();
+                    System.out.println("Você recebeu 1 Escudo.");
+                });
+    }
+
+    private static void desafioCorredorElemental() {
+        if (progresso.isCorredorConcluido()) {
+            System.out.println("O corredor já está aberto.");
+            return;
+        }
+        cabecalho("DESAFIO 1 — CORREDOR ELEMENTAL");
+        System.out.println("Três portas mágicas bloqueiam o caminho. Cada uma exige o elemento certo para abrir.");
+
+        new DesafioElemental(sc, jogador, 0).executar(DesafiosElementais.corredorElemental());
+
+        progresso.registrarCorredorConcluido();
+        System.out.println("\nAs três portas se abrem e revelam uma grande câmara de pedra.");
+        jogador.ganharMoedas(25);
+        jogador.aumentarConhecimento(1);
+        conquista("CORREDOR ELEMENTAL SUPERADO");
+        pausa();
+    }
+
+    private static void desafioGuardiaoDasRuinas() {
+        if (!progresso.podeEnfrentarSentinela()) {
+            System.out.println("\nUma passagem selada impede o avanço. Atravesse o Corredor Elemental primeiro.");
+            return;
+        }
+        if (progresso.isSentinelaDerrotada()) {
+            System.out.println("A Sentinela Arcana já foi derrotada.");
+            return;
+        }
+        cabecalho("DESAFIO 2 — GUARDIÃO DAS RUÍNAS");
+        System.out.println("Na câmara, uma armadura de cristal e gelo desperta e bloqueia o caminho até Malignus.");
+        pausa();
+
+        new Batalha(jogador, SentinelaArcana::new, sc).executar();
+
+        progresso.registrarSentinelaDerrotada();
+        System.out.println("\nO caminho até o selo quebrado está livre.");
+        jogador.ganharMoedas(30);
+        jogador.aumentarConhecimento(1);
+        descansar("na câmara silenciosa");
+        conquista("GUARDIÃO DAS RUÍNAS DERROTADO");
+        pausa();
+    }
+
+    private static void confrontoFinal() {
+        if (!progresso.podeEnfrentarMalignus()) {
+            System.out.println("\nAs sombras impedem você de chegar ao selo.");
+            System.out.println("Walter: Supere o Corredor Elemental e derrote o Guardião das Ruínas antes de enfrentar Malignus.");
+            return;
+        }
+        cabecalho("DESAFIO 3 — CONFRONTO FINAL");
+        System.out.println("O céu escurece e um vulto gigante surge entre os raios.");
+        pausa();
+
+        new Batalha(jogador, Malignus::new, sc).executar();
+        progresso.registrarMalignusDerrotado();
+        conquista("FIM DE MALIGNUS");
+        System.out.println("O selo das ruínas se refaz, e a magia da escola volta a pulsar tranquila.");
+        pausa();
+    }
+
+    private static void feiraDeViagem(String local) {
+        System.out.println("\nLia e Bento montaram uma pequena banca " + local + ".");
+        boolean continuar = true;
+        while (continuar) {
+            System.out.println("\nMoedas: " + jogador.getMoedas() + " | Poções: " + jogador.getPocoes()
+                    + " | Escudos: " + jogador.getEscudo());
+            System.out.println("1) Conversar com Lia, comerciante");
+            System.out.println("2) Conversar com Bento, ferreiro");
+            System.out.println("3) Ver status e inventário");
+            System.out.println("4) Seguir viagem");
+            int escolha = lerOpcao(1, 4);
+            if (escolha == 1) comerciante.conversar(sc, jogador);
+            else if (escolha == 2) ferreiro.conversar(sc, jogador);
+            else if (escolha == 3) jogador.mostraStatus();
+            else continuar = false;
         }
     }
 
     private static void finalDoJogo() {
         cabecalho("FINAL — A FESTA DE VALE-LUME");
+
+        System.out.println("Com Malignus derrotado, a corrupção desaparece pela terra e pelo ar.");
+        System.out.println("Na floresta, as folhas voltam a ficar verdes, os rios correm limpos e os animais retornam às suas tocas.");
+        System.out.println("Na Escola Arcana, as torres voltam a brilhar e a magia flui outra vez pelos corredores.");
+        System.out.println("A Escola Arcana e a Floresta foram libertadas da corrupção.");
+        pausa();
 
         System.out.println("Os cinco moradores chegam correndo.");
         System.out.println("Morador 1: Obrigado por salvar nossos jardins!");
@@ -433,19 +756,19 @@ public class Jogo {
         System.out.println("Morador 4: Viva o aprendiz!");
         System.out.println("Morador 5: Temos um novo guardião!");
 
-        System.out.println("\nProfessor Walter: Hoje você chegou como pequeno aprendiz...");
-        System.out.println("Professor Walter: ...e terminou o dia como um verdadeiro guardião.");
-        System.out.println("Professor Walter: Mas lembre-se: a escola ainda guarda muitos segredos.");
+        System.out.println("\nProfessor Walter: Você chegou como pequeno aprendiz...");
+        System.out.println("Professor Walter: ...e derrotou Boots, Demonion e Malignus para proteger esta escola.");
+        System.out.println("Professor Walter: Mas lembre-se: alguém rompeu aquele selo, e essa pessoa ainda está lá fora.");
 
-        conquista("FIM DO PRIMEIRO DIA");
+        conquista("GUARDIÃO DE VALE-LUME");
         jogador.mostraStatus();
 
         System.out.println("\n✨✨✨ PARABÉNS! ✨✨✨");
-        System.out.println("Você completou o primeiro dia na Escola Arcana de Vale-Lume.");
+        System.out.println("Você salvou a Escola Arcana de Vale-Lume.");
         System.out.println("Ainda há muito para aprender...");
         System.out.println("\nObrigado por jogar!");
         System.out.println("RPG criado por JULIA 💜");
-        System.out.println("Em breve: novas aulas, novas magias e novos monstros!");
+        System.out.println("Em breve: o mistério do selo rompido...");
     }
 
     private static void conquista(String texto) {

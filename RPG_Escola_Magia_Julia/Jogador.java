@@ -1,6 +1,12 @@
 import java.util.Scanner;
 
 public class Jogador extends Criatura {
+    private static final int VIDA_POR_NIVEL = 8;
+    private static final int CURA_MINIMA_POCAO = 45;
+    private static final int PERCENTUAL_CURA_POCAO = 40;
+    private static final int CURA_MINIMA_POCAO_ESPECIAL = 100;
+    private static final int PERCENTUAL_CURA_POCAO_ESPECIAL = 75;
+
     private int nivelConhecimento = 1;
     private int poderAgua = 10;
     private int poderFogo = 0;
@@ -11,6 +17,7 @@ public class Jogador extends Criatura {
     private int moradoresAjudados = 0;
     private int moedas = 60;
     private int pocoes = 1;
+    private int pocoesEspeciais = 0;
     private int escudo = 0;
     private boolean amuleto = false;
 
@@ -28,6 +35,7 @@ public class Jogador extends Criatura {
 
     public int getMoedas() { return moedas; }
     public int getPocoes() { return pocoes; }
+    public int getPocoesEspeciais() { return pocoesEspeciais; }
     public int getEscudo() { return escudo; }
     public boolean temAmuleto() { return amuleto; }
 
@@ -52,13 +60,65 @@ public class Jogador extends Criatura {
     }
     public void removerEscudo() { if (escudo > 0) escudo--; }
 
+    public void adicionarPocaoEspecial() { pocoesEspeciais++; }
+    public boolean consumirPocaoEspecial() {
+        if (pocoesEspeciais <= 0) return false;
+        pocoesEspeciais--;
+        return true;
+    }
+
+    public void adicionarPocoes(int quantidade) { pocoes += Math.max(0, quantidade); }
+
+    public void ganharVidaMaxima(int quantidade) {
+        aumentarVidaMaxima(quantidade);
+        System.out.println("Sua vida máxima aumentou em " + quantidade + ": " + getVidaMaxima() + ".");
+    }
+
+    public void garantirPocoes(int minimo) {
+        if (pocoes < minimo) {
+            System.out.println("Você recebeu " + (minimo - pocoes) + " poção(ões) de cura. Total: " + minimo + ".");
+            pocoes = minimo;
+        }
+    }
+
+    public void restaurarItens(int pocoes, int escudo, boolean amuleto) {
+        this.pocoes = pocoes;
+        this.escudo = escudo;
+        this.amuleto = amuleto;
+    }
+
+    public void restaurarItens(int pocoes, int pocoesEspeciais, int escudo, boolean amuleto) {
+        restaurarItens(pocoes, escudo, amuleto);
+        this.pocoesEspeciais = pocoesEspeciais;
+    }
+
+    public int getCuraPocao() {
+        return Math.max(CURA_MINIMA_POCAO, getVidaMaxima() * PERCENTUAL_CURA_POCAO / 100);
+    }
+
+    public int getCuraPocaoEspecial() {
+        return Math.max(CURA_MINIMA_POCAO_ESPECIAL, getVidaMaxima() * PERCENTUAL_CURA_POCAO_ESPECIAL / 100);
+    }
+
+    public void usarPocaoEspecial() {
+        if (!consumirPocaoEspecial()) {
+            System.out.println("Você não tem poções especiais.");
+            return;
+        }
+        int antes = getVida();
+        cura(getCuraPocaoEspecial());
+        System.out.println("A Poção da Floresta Renascida restaurou " + (getVida() - antes) + " pontos de vida.");
+        mostraVida();
+    }
+
     public void usarPocao() {
         if (!consumirPocao()) {
             System.out.println("Você não tem poções.");
             return;
         }
-        cura(45);
-        System.out.println("A Poção de Cura restaurou até 45 pontos de vida.");
+        int antes = getVida();
+        cura(getCuraPocao());
+        System.out.println("A Poção de Cura restaurou " + (getVida() - antes) + " pontos de vida.");
         mostraVida();
     }
 
@@ -84,7 +144,34 @@ public class Jogador extends Criatura {
 
     public void aumentarConhecimento(int quantidade) {
         nivelConhecimento += quantidade;
-        System.out.println("★ Seu conhecimento mágico aumentou para nível " + nivelConhecimento + "!");
+        aumentarVidaMaxima(VIDA_POR_NIVEL * quantidade);
+        System.out.println("★ Seu conhecimento mágico aumentou para nível " + nivelConhecimento
+                + "! Vida máxima: " + getVidaMaxima() + ".");
+    }
+
+    public void evoluir(String elementoFoco, int bonusFoco, int bonusGeral) {
+        String[] chaves = {"agua", "fogo", "terra", "vento", "gelo", "raio"};
+        for (String chave : chaves) {
+            int bonus = chave.equals(elementoFoco) ? bonusFoco : bonusGeral;
+            if (poder(chave) > 0) {
+                definirPoder(chave, poder(chave) + bonus);
+            }
+        }
+        System.out.println("Seus poderes evoluíram! Poder de " + Elemento.deChave(elementoFoco).getNome()
+                + ": " + poder(elementoFoco) + " | demais elementos: +" + bonusGeral + ".");
+    }
+
+    private void definirPoder(String elemento, int valor) {
+        if (elemento.equals("agua")) poderAgua = valor;
+        else if (elemento.equals("fogo")) poderFogo = valor;
+        else if (elemento.equals("terra")) poderTerra = valor;
+        else if (elemento.equals("vento")) poderVento = valor;
+        else if (elemento.equals("gelo")) poderGelo = valor;
+        else if (elemento.equals("raio")) poderRaio = valor;
+    }
+
+    public boolean magiaDesbloqueada(String elemento) {
+        return poder(elemento) > 0;
     }
 
     public void desbloquear(String elemento) {
@@ -140,6 +227,9 @@ public class Jogador extends Criatura {
         System.out.println("Raio: " + (poderRaio == 0 ? "bloqueado" : poderRaio));
         System.out.println("Moradores ajudados: " + moradoresAjudados + "/5");
         System.out.println("Moedas: " + moedas + " | Poções: " + pocoes + " | Escudos: " + escudo);
+        if (pocoesEspeciais > 0) {
+            System.out.println("Poções da Floresta Renascida: " + pocoesEspeciais);
+        }
         System.out.println("Amuleto do Jardim: " + (amuleto ? "sim" : "não"));
         System.out.println("========================================");
     }
@@ -162,9 +252,7 @@ public class Jogador extends Criatura {
         }
 
         System.out.println("\nEscolha o comando mágico para " + elemento.toUpperCase() + ":");
-        System.out.println("1) >>");
-        System.out.println("2) <<");
-        System.out.println("3) ^^");
+        System.out.println("Comandos conhecidos: >>   <<   ^^   vv   **");
         System.out.print("Comando: ");
         String comando = sc.nextLine().trim();
 
@@ -177,18 +265,20 @@ public class Jogador extends Criatura {
         if (elemento.equals("gelo") && comando.equals("vv")) acertou = true;
         if (elemento.equals("raio") && comando.equals("**")) acertou = true;
 
+        Elemento elementoMagia = Elemento.deChave(elemento);
+
         if (acertou) {
             System.out.println("✨ FEITIÇO CONJURADO! ✨");
-            inimigo.tomaDano(dano);
+            inimigo.tomaDanoElemental(modificarDanoCausado(dano), elementoMagia);
         } else {
             System.out.println("O comando saiu torto! O feitiço perdeu força.");
-            inimigo.tomaDano(Math.max(5, dano / 3));
+            inimigo.tomaDanoElemental(modificarDanoCausado(Math.max(5, dano / 3)), elementoMagia);
         }
     }
 
     @Override
     public void fazAtaque(Criatura criatura) {
-        criatura.tomaDano(poderAgua);
+        criatura.tomaDanoElemental(modificarDanoCausado(poderAgua), Elemento.AGUA);
     }
 
     @Override
