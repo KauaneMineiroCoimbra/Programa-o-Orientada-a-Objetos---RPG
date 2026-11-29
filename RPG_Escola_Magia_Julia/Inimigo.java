@@ -108,7 +108,7 @@ public abstract class Inimigo extends Criatura {
 
     protected void atacar(Criatura alvo, String nomeAtaque, String descricao, int dano, Elemento elementoAtaque) {
         anunciar(nomeAtaque, descricao);
-        dano = (int) Math.round(dano * multiplicadorDanoCausado());
+        dano = (int) Math.round(dano * multiplicadorDanoCausado() * Dificuldade.atual.getMultDano());
         if (elementoAtaque != null) {
             System.out.println("O ataque carrega o poder de " + elementoAtaque.getNome() + "!");
         } else {

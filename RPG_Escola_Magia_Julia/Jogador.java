@@ -175,6 +175,10 @@ public class Jogador extends Criatura {
     }
 
     public void desbloquear(String elemento) {
+        // Se já está desbloqueada, não volta para o poder inicial.
+        if (magiaDesbloqueada(elemento)) {
+            return;
+        }
         if (elemento.equals("fogo")) {
             poderFogo = 18;
         } else if (elemento.equals("terra")) {
@@ -244,11 +248,11 @@ public class Jogador extends Criatura {
         return 0;
     }
 
-    public void lancarMagia(String elemento, Inimigo inimigo, Scanner sc) {
+    public boolean lancarMagia(String elemento, Inimigo inimigo, Scanner sc) {
         int dano = poder(elemento);
         if (dano <= 0) {
             System.out.println("Essa magia ainda está bloqueada.");
-            return;
+            return false;
         }
 
         System.out.println("\nEscolha o comando mágico para " + elemento.toUpperCase() + ":");
@@ -274,6 +278,7 @@ public class Jogador extends Criatura {
             System.out.println("O comando saiu torto! O feitiço perdeu força.");
             inimigo.tomaDanoElemental(modificarDanoCausado(Math.max(5, dano / 3)), elementoMagia);
         }
+        return acertou;
     }
 
     @Override

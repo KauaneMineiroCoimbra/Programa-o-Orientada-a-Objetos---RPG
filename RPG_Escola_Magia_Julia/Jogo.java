@@ -247,11 +247,12 @@ public class Jogo {
     }
 
     private static void repetirComando(String esperado) {
-        String comando = sc.nextLine();
+        System.out.print("Digite " + esperado + " : ");
+        String comando = sc.nextLine().trim();
         while (!comando.equals(esperado)) {
             System.out.println("Professor Walter: Quase! O comando é " + esperado);
             System.out.print("Tente novamente: ");
-            comando = sc.nextLine();
+            comando = sc.nextLine().trim();
         }
         System.out.println(" Comando perfeito!");
     }
@@ -287,6 +288,13 @@ public class Jogo {
             if (escolha == 7) {
                 System.out.println("Você guarda energia para a missão.");
                 break;
+            }
+
+            String[] magias = {"agua", "fogo", "terra", "vento", "gelo", "raio"};
+            if (!jogador.magiaDesbloqueada(magias[escolha - 1])) {
+                System.out.println("Essa magia ainda está bloqueada. Escolha outra.");
+                i--;  // não gasta o treino
+                continue;
             }
 
             if (escolha == 1) jogador.praticar("agua");
@@ -790,7 +798,7 @@ public class Jogo {
             String entrada = sc.nextLine();
 
             try {
-                int opcao = Integer.parseInt(entrada);
+                int opcao = Integer.parseInt(entrada.trim());
                 if (opcao >= minimo && opcao <= maximo) {
                     return opcao;
                 }

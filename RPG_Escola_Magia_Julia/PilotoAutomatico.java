@@ -21,6 +21,7 @@ public class PilotoAutomatico extends InputStream {
     private final Deque<String> roteiro = new ArrayDeque<>();
     private byte[] atual = new byte[0];
     private int pos = 0;
+    public int chanceAcerto = 100;  // % de comandos certos
 
     public PilotoAutomatico(StringBuilder saida, String nomeJogador, String elementoFixo, boolean reativo, String... roteiro) {
         this.saida = saida;
@@ -91,6 +92,9 @@ public class PilotoAutomatico extends InputStream {
         String cauda = s.substring(Math.max(0, s.length() - 1500));
 
         if (s.endsWith("Comando: ")) {
+            if (Math.random() * 100 >= chanceAcerto) {
+                return "x";  // erra o comando de propósito
+            }
             switch (ultimo("comando mágico para (\\w+):", s, 1).toLowerCase()) {
                 case "agua": case "vento": return ">>";
                 case "fogo": return "^^";

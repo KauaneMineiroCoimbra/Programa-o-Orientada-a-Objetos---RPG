@@ -4,12 +4,12 @@ import java.util.function.Supplier;
 public class Batalha {
     private static final String[] ELEMENTOS = {"agua", "fogo", "terra", "vento", "gelo", "raio"};
     private static final String[] ROTULOS = {
-        "Lança de Água — ataque seguro",
-        "Lança de Fogo — ataque forte",
-        "Lança de Terra — ataque equilibrado",
-        "Lança de Vento — ataque veloz",
-        "Lança de Gelo (se desbloqueada)",
-        "Lança de Raio (se desbloqueada)"
+            "Lança de Água — ataque seguro",
+            "Lança de Fogo — ataque forte",
+            "Lança de Terra — ataque equilibrado",
+            "Lança de Vento — ataque veloz",
+            "Lança de Gelo (se desbloqueada)",
+            "Lança de Raio (se desbloqueada)"
     };
     private static final int OPCAO_STATUS = 7;
     private static final int OPCAO_POCAO = 8;
@@ -18,6 +18,7 @@ public class Batalha {
     private final Jogador jogador;
     private final Supplier<Inimigo> fabrica;
     private final Scanner sc;
+    private Historico historico = new Historico();
 
     public Batalha(Jogador jogador, Supplier<Inimigo> fabrica, Scanner sc) {
         this.jogador = jogador;
@@ -37,10 +38,19 @@ public class Batalha {
             jogador.restaurarItens(pocoes, pocoesEspeciais, escudo, amuleto);
             jogador.restauraVida();
             Inimigo inimigo = fabrica.get();
+            // Ajusta a vida do inimigo conforme a dificuldade.
+            inimigo.aumentarVidaMaxima((int) Math.round(
+                    inimigo.getVidaMaxima() * (Dificuldade.atual.getMultVida() - 1)));
+            historico = new Historico();
             inimigo.fraseApresentacao();
             inimigo.mostraAfinidade();
 
-            if (lutar(inimigo)) {
+            boolean venceu = lutar(inimigo);
+            historico.encerrar(jogador.getNome() + " x " + inimigo.getNomeCurto() + " | "
+                    + Dificuldade.atual.getNome() + " | tentativa " + tentativa, venceu);
+            Ranking.registrar(jogador.getNome(), venceu);
+
+            if (venceu) {
                 jogador.limparEfeitos();
                 inimigo.fraseMorte();
                 return;
@@ -89,12 +99,16 @@ public class Batalha {
                 System.out.println("Você não tem poções.");
                 return false;
             }
+            int antes = jogador.getVida();
             jogador.usarPocao();
+            historico.pocao(jogador.getVida() - antes, jogador);
             return true;
         }
 
         if (escolha == OPCAO_POCAO_ESPECIAL) {
+            int antes = jogador.getVida();
             jogador.usarPocaoEspecial();
+            historico.pocao(jogador.getVida() - antes, jogador);
             return true;
         }
 
@@ -103,7 +117,9 @@ public class Batalha {
             System.out.println("Essa magia ainda está bloqueada.");
             return false;
         }
-        jogador.lancarMagia(elemento, inimigo, sc);
+        int antes = inimigo.getVida();
+        boolean acertou = jogador.lancarMagia(elemento, inimigo, sc);
+        historico.magia(Elemento.deChave(elemento), acertou, antes - inimigo.getVida(), inimigo);
         return true;
     }
 
@@ -112,10 +128,12 @@ public class Batalha {
             return;
         }
         System.out.println("\n" + inimigo.getNomeCurto() + " prepara seu ataque...");
+        int antes = jogador.getVida();
         inimigo.fazAtaque(jogador);
         if (jogador.estaVivo()) {
             jogador.finalizarTurno();
         }
+        historico.inimigo(inimigo.getNomeCurto(), antes - jogador.getVida(), jogador);
         if (inimigo.estaVivo()) {
             inimigo.finalizarTurno();
         }
